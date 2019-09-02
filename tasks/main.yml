@@ -1,0 +1,53 @@
+---
+
+- name: install docker requirements
+  package:
+    name: "{{ item }}"
+    state: latest
+  loop:
+    - apt-transport-https
+    - ca-certificates
+    - curl
+    - gnupg2
+    - software-properties-common
+    - bridge-utils
+
+
+- name: add docker repo key for Debian.
+  apt_key:
+    url: https://download.docker.com/linux/debian/gpg
+    state: present
+    id: 0EBFCD88
+
+- name: add docker repo for Debian
+  apt_repository:
+    repo: "deb [arch=amd64] https://download.docker.com/linux/debian stretch stable"
+    state: present
+  register: docker_repo
+
+- name: install docker package
+  package:
+    name: docker-ce
+    state: latest
+
+- name: set docker daemon config
+  copy:
+    content: |
+      {
+        "exec-opts": ["native.cgroupdriver=systemd"],
+        "log-driver": "json-file",
+        "log-opts": {
+          "max-size": "100m"
+        },
+        "storage-driver": "overlay2"
+      }
+    dest: /etc/docker/daemon.json
+  notify: restart docker
+
+- name: add docker group
+  group:
+    name: docker
+    state: present
+
+#reload docker service immediately if notified
+- meta: flush_handlers
